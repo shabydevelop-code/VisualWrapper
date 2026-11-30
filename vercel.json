@@ -1,4 +1,10 @@
 {
+  "version": 2,
   "buildCommand": "npm run build",
-  "outputDirectory": "dist-ui"
+  "outputDirectory": "dist-ui",
+  "functions": {
+    "api/mcp.ts": {
+      "maxDuration": 30
+    }
+  }
 }
