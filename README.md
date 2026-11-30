@@ -1,22 +1,21 @@
 # VisualWrapper
 
-VisualWrapper turns learning material into structured knowledge and interactive visual learning experiences inside ChatGPT.
+VisualWrapper transforms learning material into structured knowledge and visual learning experiences.
 
-## Architecture
+## Structure
 
-- `src/mcp`: MCP server and tool registration
-- `src/knowledge`: Knowledge model and validation
-- `src/visualization`: View-model preparation
-- `src/learning`: Future practice and progress logic
-- `src/database`: Future persistence adapters
-- `src/shared`: Shared utilities
-- `ui`: React interface
-- `skills`: Future extraction instructions
-- `tests`: Automated checks
+- `src/mcp/` — MCP server
+- `src/knowledge/` — schema and validation
+- `src/visualization/` — view models
+- `src/learning/` — future practice logic
+- `src/database/` — future persistence adapters
+- `ui/` — React frontend
+- `skills/` — future ChatGPT extraction instructions
+- `tests/` — automated tests
 
-## Development
+## Local development
 
-Node.js 22+ is required.
+Requires Node.js 22+.
 
 ```bash
 npm install
@@ -25,10 +24,12 @@ npm run build
 npm run dev
 ```
 
-The local MCP endpoint is `http://localhost:3000/mcp`. Use an HTTPS deployment URL when connecting to ChatGPT.
+The development MCP endpoint is `http://localhost:3000/mcp`, with a `GET /health` endpoint. A `visualwrapper.ping` tool is registered.
 
-This first stage provides a scaffold and a `visualwrapper.ping` tool. Document extraction, production database storage, and a deployed MCP connection are not implemented yet.
+**Deployment note:** The React frontend can be built as a Vite static site. The MCP server currently uses a long-running Node.js HTTP listener and requires a compatible Node host; Vercel deployment of the MCP endpoint requires a separate serverless adapter. The included `vercel.json` is only a frontend build placeholder and is not a production deployment configuration.
 
-## Security
+**Security:** The initial MCP endpoint is not authenticated. Do not expose it publicly or store student documents before implementing authentication, origin checks, and access control.
 
-No API keys are required for the scaffold. Do not commit credentials or uploaded student documents. The MCP endpoint is currently unauthenticated and intended for development only; implement authentication and access control before exposing it publicly.
+## POC scope
+
+The first stage adds the code scaffold only. Document extraction, database integration, ChatGPT connector registration, remote deployment, and an embedded MCP App UI remain future work.
