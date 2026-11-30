@@ -1,13 +1,9 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { createMcpServer } from './app.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
-function createMcpServer() {
-  const server = new McpServer({ name: 'VisualWrapper', version: '0.1.0' });
-  server.registerTool('visualwrapper.ping', { description: 'Check whether the VisualWrapper MCP service is reachable' }, async () => ({ content: [{ type: 'text', text: 'VisualWrapper MCP is running' }] }));
-  return server;
-}
 
 const port = Number(process.env.PORT ?? 3000);
 const sessions = new Map<string, { server: McpServer; transport: StreamableHTTPServerTransport }>();
