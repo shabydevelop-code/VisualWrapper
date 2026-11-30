@@ -5,9 +5,10 @@ import { resolve } from 'node:path';
 import { knowledgeInputSchema, knowledgeSchema } from '../knowledge/model.js';
 import { timelineView } from '../visualization/index.js';
 
-const uri = 'ui://visualwrapper/knowledge-v0.3.0.html';
+import { UI_VERSION } from '../ui-version.js';
+const uri = `ui://visualwrapper/knowledge-v${UI_VERSION}.html`;
 export function createMcpServer() {
-  const server = new McpServer({ name: 'VisualWrapper', version: '0.3.0' });
+  const server = new McpServer({ name: 'VisualWrapper', version: UI_VERSION });
   server.registerResource('VisualWrapper status', uri, { mimeType: 'text/html;profile=mcp-app' }, async () => ({
     contents: [{ uri, mimeType: 'text/html;profile=mcp-app', text: await readFile(resolve(process.cwd(), 'dist-ui/index.html'), 'utf8') }]
   }));
