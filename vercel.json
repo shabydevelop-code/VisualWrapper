@@ -4,7 +4,14 @@
   "outputDirectory": "dist-ui",
   "functions": {
     "api/mcp.ts": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "dist-ui/index.html"
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/mcp",
+      "destination": "/api/mcp"
+    }
+  ]
 }
