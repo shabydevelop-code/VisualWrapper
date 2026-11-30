@@ -49,13 +49,33 @@ function Timeline({model,selected,onSelect}:{model:KnowledgeModel;selected:strin
  {undated.length>0&&<div><h4>אירועים ללא תאריך התחלה ידוע</h4>{undated.map(e=><p key={e.id}><button className="event" aria-pressed={selected===e.id} onClick={()=>onSelect(e.id)}>{e.title}<small>{e.dateNote}</small></button></p>)}</div>}{!model.events.length&&<p>לא נמצאו אירועים.</p>}</>;
 }
 function SystemMap({model,selected,onSelect}:{model:KnowledgeModel;selected:string;onSelect:(id:string)=>void}){
- const [scope,setScope]=React.useState('');
+ const [expanded,setExpanded]=React.useState<string[]>([]);
+ const [zoom,setZoom]=React.useState(1);
+ const [showLinks,setShowLinks]=React.useState(false);
  const parents=new Map(model.relations.filter(r=>r.kind==='contains').map(r=>[r.toId,r.fromId]));
- const children=model.events.filter(e=>(parents.get(e.id)??'')===scope);
- const current=model.events.find(e=>e.id===scope);
+ const children=(id:string)=>model.events.filter(e=>(parents.get(e.id)??'')===id);
+ const roots=children('');
+ const open=new Set([...roots.map(e=>e.id),...expanded]);
+ const positions=new Map<string,{x:number;y:number}>();
+ let cursor=0,maxDepth=0;
+ function layout(id:string,depth:number):number{
+  const kids=open.has(id)?children(id):[];
+  const xs=kids.map(e=>layout(e.id,depth+1));
+  const x=xs.length?(xs[0]+xs[xs.length-1])/2:cursor++*184+92;
+  positions.set(id,{x,y:42+depth*100});maxDepth=Math.max(maxDepth,depth);return x;
+ }
+ roots.forEach(e=>layout(e.id,0));
+ const w=Math.max(184,cursor*184),h=84+maxDepth*100;
  const kinds:Record<string,string>={system:'מערכת',module:'מודול',actor:'משתמש',action:'פעולה',rule:'כלל עסקי',screen:'מסך',decision:'החלטה',concept:'מושג',event:'אירוע',process:'תהליך',state:'מצב'};
- const trail=[];let cursor=current;while(cursor){trail.unshift(cursor);cursor=model.events.find(e=>e.id===parents.get(cursor!.id));}
- return <section><h3>מפת מערכת</h3><nav aria-label="נתיב ניווט" style={{display:'flex',flexWrap:'wrap',gap:8}}><button onClick={()=>setScope('')}>כל המערכת</button>{trail.map(e=><button key={e.id} onClick={()=>setScope(e.id)}>{e.title}</button>)}</nav>{current&&<p>{current.description}</p>}<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12,marginTop:12}}>{children.map(e=>{const count=model.relations.filter(r=>r.kind==='contains'&&r.fromId===e.id).length;return <article key={e.id} style={{border:'1px solid #94a3b8',borderRadius:10,padding:12}}><small>{kinds[e.kind]}</small><h4>{e.title}</h4><p>{e.description}</p><button aria-pressed={selected===e.id} onClick={()=>onSelect(e.id)}>פרטים וקשרים</button>{count>0&&<button onClick={()=>{setScope(e.id);onSelect(e.id)}}>כניסה · {count} רכיבים</button>}</article>})}</div>{!children.length&&<p>אין רכיבי משנה.</p>}{selected&&<div><h4>קשרים לרכיב הנבחר</h4>{model.relations.filter(r=>r.fromId===selected||r.toId===selected).map((r,i)=>{const other=model.events.find(e=>e.id===(r.fromId===selected?r.toId:r.fromId));return <p key={i}>{labels[r.kind]}: <button onClick={()=>onSelect(other!.id)}>{other?.title}</button> — {r.explanation}</p>})}</div>}</section>;
+ const colors:Record<string,string>={system:'#2563eb',module:'#0f766e',actor:'#7c3aed',rule:'#b45309',action:'#475569',decision:'#b45309',screen:'#0369a1'};
+ const active=model.events.find(e=>e.id===selected);
+ const links=model.relations.filter(r=>r.kind!=='contains'&&(r.fromId===selected||r.toId===selected));
+ const toggle=(id:string)=>setExpanded(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
+ return <section><div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:6,marginBottom:12}}><button aria-label="הגדלה" onClick={()=>setZoom(z=>Math.min(2,z+.15))}>+</button><button aria-label="הקטנה" onClick={()=>setZoom(z=>Math.max(.4,z-.15))}>−</button><button onClick={()=>setZoom(1)}>התאמה</button><button onClick={()=>{setExpanded([]);onSelect('')}}>איפוס מפה</button><button aria-pressed={showLinks} onClick={()=>setShowLinks(v=>!v)}>קשרים</button></div>
+ <div style={{display:'flex',flexWrap:'wrap',gap:12,alignItems:'flex-start'}}><div style={{flex:'1 1 300px',minWidth:0,overflow:'auto',maxHeight:600,border:'1px solid #94a3b8',borderRadius:12,padding:8}}><svg role="group" aria-label="מפת מערכת אינטראקטיבית" viewBox={`0 0 ${w} ${h}`} style={{display:'block',width:zoom===1?'100%':zoom*100+'%',minWidth:zoom===1?Math.min(w,320):0,maxWidth:'none',height:'auto'}}><defs><marker id="mapArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#64748b"/></marker></defs>
+ {model.relations.filter(r=>r.kind==='contains'||showLinks||r.fromId===selected||r.toId===selected).map((r,i)=>{const a=positions.get(r.fromId),b=positions.get(r.toId);if(!a||!b)return null;const tree=r.kind==='contains';return <path key={i} d={tree?`M${w-a.x} ${a.y+30} V${(a.y+b.y)/2} H${w-b.x} V${b.y-30}`:`M${w-a.x} ${a.y} Q${(2*w-a.x-b.x)/2} ${Math.min(a.y,b.y)-45} ${w-b.x} ${b.y}`} fill="none" stroke={tree?'#94a3b8':'#2563eb'} strokeWidth={tree?1.5:2} strokeDasharray={tree?undefined:'5 3'} markerEnd={tree?undefined:'url(#mapArrow)'}><title>{labels[r.kind]}: {r.explanation}</title></path>})}
+ {model.events.filter(e=>positions.has(e.id)).map(e=>{const p=positions.get(e.id)!,x=w-p.x,c=colors[e.kind]??'#64748b',kids=children(e.id),isRoot=!parents.has(e.id);const click=()=>{onSelect(e.id);if(kids.length&&!isRoot)toggle(e.id)};return <g key={e.id} role="button" tabIndex={0} aria-label={e.title} aria-pressed={selected===e.id} onClick={click} onKeyDown={k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();click()}}} style={{cursor:'pointer'}}><rect x={x-82} y={p.y-30} width="164" height="60" rx="10" fill={selected===e.id?'#dbeafe':'#f8fafc'} stroke={c} strokeWidth={selected===e.id?3:1.5}/><foreignObject x={x-76} y={p.y-25} width="152" height="50"><div dir="rtl" style={{color:'#172033',textAlign:'center',fontSize:12,lineHeight:'15px',overflowWrap:'anywhere'}}><strong>{e.title}</strong><div style={{color:c,fontSize:10}}>{kinds[e.kind]}{kids.length?' · '+kids.length+' '+(open.has(e.id)?'−':'+'):''}</div></div></foreignObject></g>})}</svg></div>
+ {active&&<aside style={{flex:'1 1 180px',maxWidth:320,borderInlineStart:'2px solid #94a3b8',padding:12}}><button aria-label="סגירת פרטים" onClick={()=>onSelect('')}>×</button><small> {kinds[active.kind]}</small><h3>{active.title}</h3><p>{active.description}</p>{links.length>0&&<><h4>קשרים</h4>{links.map((r,i)=>{const other=model.events.find(e=>e.id===(r.fromId===selected?r.toId:r.fromId))!;return <p key={i}><button onClick={()=>{let id=parents.get(other.id);const path:string[]=[];while(id){path.push(id);id=parents.get(id)}setExpanded(old=>Array.from(new Set([...old,...path])));onSelect(other.id)}}>{other.title}</button><small> {r.explanation}</small></p>})}</>}<details><summary>מקורות והנחות</summary>{model.sources.filter(s=>active.sourceIds.includes(s.id)).map(s=><p key={s.id}>{s.excerpt}</p>)}</details></aside>}</div><small>לחיצה על מודול מרחיבה או מכווצת אותו. לחיצה על רכיב מציגה פרטים.</small></section>;
 }
 function App(){
  const [model,setModel]=React.useState<KnowledgeModel|null>(null);
@@ -89,7 +109,7 @@ function App(){
  {view==='timeline'&&<section><h3>ציר זמן</h3><Timeline model={model} selected={selected} onSelect={setSelected}/></section>}
  {(view==='graph'||view==='process')&&<section><h3>{view==='graph'?'מפת קשרים':'תהליכים'}</h3><Graph model={model} selected={selected} onSelect={setSelected} process={view==='process'}/></section>}
  {view==='overview'&&<section><h3>סקירת ידע</h3>{model.events.map(e=><p key={e.id}><button aria-pressed={selected===e.id} onClick={()=>setSelected(e.id)}>{e.title}</button></p>)}</section>}
- {active&&<section aria-live="polite"><h3>{active.title}</h3><p>{active.description}</p><h4>מקורות והנחות</h4>{evidence(active.sourceIds)}</section>}
- <section><h3>קשרים בין רכיבים</h3>{model.relations.map((r,i)=><details key={i}><summary><span>{model.events.find(e=>e.id===r.fromId)?.title}</span> <b className={r.kind==='causes'||r.kind==='contributes_to'?'causal':'chronological'}>{labels[r.kind]} ←</b> <span>{model.events.find(e=>e.id===r.toId)?.title}</span></summary><p>{r.basis==='explicit'?'קשר מפורש':'קשר משתמע'}: {r.explanation}</p>{evidence(r.sourceIds)}</details>)}{!model.relations.length&&<p>לא נמצאו קשרים.</p>}</section></>}</main>;
+ {view!=='system'&&active&&<section aria-live="polite"><h3>{active.title}</h3><p>{active.description}</p><h4>מקורות והנחות</h4>{evidence(active.sourceIds)}</section>}
+ {view!=='system'&&<section><h3>קשרים בין רכיבים</h3>{model.relations.map((r,i)=><details key={i}><summary><span>{model.events.find(e=>e.id===r.fromId)?.title}</span> <b className={r.kind==='causes'||r.kind==='contributes_to'?'causal':'chronological'}>{labels[r.kind]} ←</b> <span>{model.events.find(e=>e.id===r.toId)?.title}</span></summary><p>{r.basis==='explicit'?'קשר מפורש':'קשר משתמע'}: {r.explanation}</p>{evidence(r.sourceIds)}</details>)}{!model.relations.length&&<p>לא נמצאו קשרים.</p>}</section>}</>}</main>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);
