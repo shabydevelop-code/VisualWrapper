@@ -23,6 +23,7 @@
     "src/**/*.ts",
     "ui/**/*.ts",
     "ui/**/*.tsx",
-    "tests/**/*.ts"
+    "tests/**/*.ts",
+    "api/**/*.ts"
   ]
 }
