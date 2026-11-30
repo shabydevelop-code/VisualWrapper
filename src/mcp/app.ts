@@ -2,6 +2,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
+import { knowledgeInputSchema, knowledgeSchema } from '../knowledge/model.js';
+import { timelineView } from '../visualization/index.js';
+
 const uri = 'ui://visualwrapper/status.html';
 export function createMcpServer() {
   const server = new McpServer({ name: 'VisualWrapper', version: '0.1.0' });
@@ -13,5 +16,16 @@ export function createMcpServer() {
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: { ui: { resourceUri: uri }, 'openai/outputTemplate': uri }
   }, async () => ({ content: [{ type: 'text', text: 'VisualWrapper MCP is running' }] }));
+  server.registerTool('visualwrapper.analyze_document', {
+    description: 'Analyze learning material by extracting a source-grounded knowledge model in the conversation, then submit it here. Use null for unknown dates or pages; distinguish explicit from inferred relations; never invent excerpts. This tool validates the submitted model, not the original document.',
+    inputSchema: knowledgeInputSchema.shape,
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    _meta: { ui: { resourceUri: uri }, 'openai/outputTemplate': uri }
+  }, async (input) => {
+    const parsed = knowledgeSchema.safeParse(input);
+    if (!parsed.success) return { isError: true, content: [{ type: 'text', text: JSON.stringify(parsed.error.issues) }] };
+    const model = { ...parsed.data, events: timelineView(parsed.data) };
+    return { content: [{ type: 'text', text: JSON.stringify(model) }], structuredContent: { model } };
+  });
   return server;
 }
