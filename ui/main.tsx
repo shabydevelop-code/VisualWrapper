@@ -3,9 +3,10 @@ import {createRoot} from 'react-dom/client';
 import {knowledgeSchema,type KnowledgeModel} from '../src/knowledge/model.js';
 import './style.css';
 import {UI_VERSION} from '../src/ui-version.js';
-const labels={causes:'גורם ל',contributes_to:'תורם ל',precedes:'קודם ל',overlaps:'חופף ל',contains:'מכיל'};
-type View='timeline'|'graph'|'process'|'overview';
+const labels={causes:'גורם ל',contributes_to:'תורם ל',precedes:'קודם ל',overlaps:'חופף ל',contains:'מכיל',uses:'משתמש ב',performs:'מבצע',depends_on:'תלוי ב',transitions_to:'עובר אל'};
+type View='timeline'|'graph'|'process'|'overview'|'system';
 function recommended(m:KnowledgeModel):View{
+ if(m.events.some(e=>e.kind==='system'||e.kind==='module'))return 'system';
  if(m.events.length&&m.events.filter(e=>e.startDate).length/m.events.length>=0.5)return 'timeline';
  if(m.relations.some(r=>r.kind==='causes'||r.kind==='precedes'))return 'process';
  return m.relations.length?'graph':'overview';
@@ -47,6 +48,15 @@ function Timeline({model,selected,onSelect}:{model:KnowledgeModel;selected:strin
  <p><small>נקודה: אירוע · פס: תקופה · מסגרת מקווקוות: קיימת הערת תאריך. תאריכים חלקיים ממוקמים בתחילת התקופה הידועה לצורך המחשה בלבד.</small></p>
  {undated.length>0&&<div><h4>אירועים ללא תאריך התחלה ידוע</h4>{undated.map(e=><p key={e.id}><button className="event" aria-pressed={selected===e.id} onClick={()=>onSelect(e.id)}>{e.title}<small>{e.dateNote}</small></button></p>)}</div>}{!model.events.length&&<p>לא נמצאו אירועים.</p>}</>;
 }
+function SystemMap({model,selected,onSelect}:{model:KnowledgeModel;selected:string;onSelect:(id:string)=>void}){
+ const [scope,setScope]=React.useState('');
+ const parents=new Map(model.relations.filter(r=>r.kind==='contains').map(r=>[r.toId,r.fromId]));
+ const children=model.events.filter(e=>(parents.get(e.id)??'')===scope);
+ const current=model.events.find(e=>e.id===scope);
+ const kinds:Record<string,string>={system:'מערכת',module:'מודול',actor:'משתמש',action:'פעולה',rule:'כלל עסקי',screen:'מסך',decision:'החלטה',concept:'מושג',event:'אירוע',process:'תהליך',state:'מצב'};
+ const trail=[];let cursor=current;while(cursor){trail.unshift(cursor);cursor=model.events.find(e=>e.id===parents.get(cursor!.id));}
+ return <section><h3>מפת מערכת</h3><nav aria-label="נתיב ניווט" style={{display:'flex',flexWrap:'wrap',gap:8}}><button onClick={()=>setScope('')}>כל המערכת</button>{trail.map(e=><button key={e.id} onClick={()=>setScope(e.id)}>{e.title}</button>)}</nav>{current&&<p>{current.description}</p>}<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12,marginTop:12}}>{children.map(e=>{const count=model.relations.filter(r=>r.kind==='contains'&&r.fromId===e.id).length;return <article key={e.id} style={{border:'1px solid #94a3b8',borderRadius:10,padding:12}}><small>{kinds[e.kind]}</small><h4>{e.title}</h4><p>{e.description}</p><button aria-pressed={selected===e.id} onClick={()=>onSelect(e.id)}>פרטים וקשרים</button>{count>0&&<button onClick={()=>{setScope(e.id);onSelect(e.id)}}>כניסה · {count} רכיבים</button>}</article>})}</div>{!children.length&&<p>אין רכיבי משנה.</p>}{selected&&<div><h4>קשרים לרכיב הנבחר</h4>{model.relations.filter(r=>r.fromId===selected||r.toId===selected).map((r,i)=>{const other=model.events.find(e=>e.id===(r.fromId===selected?r.toId:r.fromId));return <p key={i}>{labels[r.kind]}: <button onClick={()=>onSelect(other!.id)}>{other?.title}</button> — {r.explanation}</p>})}</div>}</section>;
+}
 function App(){
  const [model,setModel]=React.useState<KnowledgeModel|null>(null);
  const [view,setView]=React.useState<View>('overview');
@@ -73,12 +83,13 @@ function App(){
  const active=model?.events.find(e=>e.id===selected);
  const evidence=(ids:string[])=>model?.sources.filter(s=>ids.includes(s.id)).map(s=><blockquote key={s.id}>{s.page!==null&&<small>עמוד {s.page}</small>}<p>{s.excerpt}</p></blockquote>);
  return <main dir="rtl" lang="he"><h1>VisualWrapper <small>{UI_VERSION}</small></h1>{error?<p role="alert">{error}</p>:!model?<section><h2>סביבת למידה חזותית</h2><p>ממתין למודל ידע ממסמך לימודי.</p><button onClick={()=>setCount(n=>n+1)}>בדיקת אינטראקציה ({count})</button></section>:<>
- <h2>{model.title}</h2><p>{model.events.length} אירועים ותהליכים · {model.relations.length} קשרים</p>
- <nav aria-label="סוג תצוגה" style={{display:'flex',flexWrap:'wrap',gap:8}}>{([['timeline','ציר זמן'],['graph','מפת קשרים'],['process','תהליכים'],['overview','סקירה']] as const).map(([v,label])=><button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{label}{recommended(model)===v?' · מומלץ':''}</button>)}</nav>
+ <h2>{model.title}</h2><p>{model.events.length} רכיבי ידע · {model.relations.length} קשרים</p>
+ <nav aria-label="סוג תצוגה" style={{display:'flex',flexWrap:'wrap',gap:8}}>{([['system','מפת מערכת'],['timeline','ציר זמן'],['graph','מפת קשרים'],['process','תהליכים'],['overview','סקירה']] as const).map(([v,label])=><button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{label}{recommended(model)===v?' · מומלץ':''}</button>)}</nav>
+ {view==='system'&&<SystemMap key={model.documentId} model={model} selected={selected} onSelect={setSelected}/>}
  {view==='timeline'&&<section><h3>ציר זמן</h3><Timeline model={model} selected={selected} onSelect={setSelected}/></section>}
  {(view==='graph'||view==='process')&&<section><h3>{view==='graph'?'מפת קשרים':'תהליכים'}</h3><Graph model={model} selected={selected} onSelect={setSelected} process={view==='process'}/></section>}
  {view==='overview'&&<section><h3>סקירת ידע</h3>{model.events.map(e=><p key={e.id}><button aria-pressed={selected===e.id} onClick={()=>setSelected(e.id)}>{e.title}</button></p>)}</section>}
- {active&&<section aria-live="polite"><h3>{active.title}</h3><p>{active.description}</p><h4>מקורות במסמך</h4>{evidence(active.sourceIds)}</section>}
- <section><h3>קשרים בין אירועים</h3>{model.relations.map((r,i)=><details key={i}><summary><span>{model.events.find(e=>e.id===r.fromId)?.title}</span> <b className={r.kind==='causes'||r.kind==='contributes_to'?'causal':'chronological'}>{labels[r.kind]} ←</b> <span>{model.events.find(e=>e.id===r.toId)?.title}</span></summary><p>{r.basis==='explicit'?'קשר מפורש':'קשר משתמע'}: {r.explanation}</p>{evidence(r.sourceIds)}</details>)}{!model.relations.length&&<p>לא נמצאו קשרים.</p>}</section></>}</main>;
+ {active&&<section aria-live="polite"><h3>{active.title}</h3><p>{active.description}</p><h4>מקורות והנחות</h4>{evidence(active.sourceIds)}</section>}
+ <section><h3>קשרים בין רכיבים</h3>{model.relations.map((r,i)=><details key={i}><summary><span>{model.events.find(e=>e.id===r.fromId)?.title}</span> <b className={r.kind==='causes'||r.kind==='contributes_to'?'causal':'chronological'}>{labels[r.kind]} ←</b> <span>{model.events.find(e=>e.id===r.toId)?.title}</span></summary><p>{r.basis==='explicit'?'קשר מפורש':'קשר משתמע'}: {r.explanation}</p>{evidence(r.sourceIds)}</details>)}{!model.relations.length&&<p>לא נמצאו קשרים.</p>}</section></>}</main>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);
