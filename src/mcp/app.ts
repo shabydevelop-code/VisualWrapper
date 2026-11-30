@@ -18,7 +18,7 @@ export function createMcpServer() {
     _meta: { ui: { resourceUri: uri }, 'openai/outputTemplate': uri }
   }, async () => ({ content: [{ type: 'text', text: 'VisualWrapper MCP is running' }] }));
   server.registerTool('visualwrapper.analyze_document', {
-    description: 'Analyze learning material by extracting a source-grounded knowledge model in the conversation, then submit it here. Use null for unknown dates or pages; distinguish explicit from inferred relations; never invent excerpts. This tool validates the submitted model, not the original document.',
+    description: 'Extract a knowledge model from learning material or functional system requirements in the conversation, then submit it here. For system design use system, module, actor, action, rule, screen, decision and process nodes with contains relations for hierarchy. Clearly label proposed requirements and assumptions in source excerpts; do not present them as existing facts. Use null for unknown dates or pages; distinguish explicit from inferred relations; never invent excerpts. This tool validates the submitted model, not the original document.',
     inputSchema: knowledgeInputSchema.shape,
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: { ui: { resourceUri: uri }, 'openai/outputTemplate': uri }
